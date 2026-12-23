@@ -1,31 +1,31 @@
-// Wednesday boost ledger: read the quote-post list and sanity-check it.
 import { readFileSync } from "node:fs";
 
-type Ledger = { posts: string[] };
+type PostList = { posts: string[] };
 
-const raw = readFileSync(new URL("./POSTS.json", import.meta.url), "utf8");
-const ledger = JSON.parse(raw) as Ledger;
+const parsed = JSON.parse(
+  readFileSync(new URL("./POSTS.json", import.meta.url), "utf8"),
+) as PostList;
 
-if (!Array.isArray(ledger.posts) || ledger.posts.length === 0) {
-  throw new Error("POSTS.json must list at least one post");
+if (!Array.isArray(parsed.posts) || parsed.posts.length === 0) {
+  throw new Error("POSTS.json needs at least one post");
 }
-if (ledger.posts.length > 4) {
-  throw new Error("this bounty accepts at most four posts");
+if (parsed.posts.length > 4) {
+  throw new Error("at most four posts per entry");
 }
 
-const seen = new Set<string>();
-for (const url of ledger.posts) {
-  const parsed = new URL(url);
-  if (parsed.hostname !== "x.com") throw new Error(`not an X post: ${url}`);
-  if (!/^\/SchroederRosaw\/status\/\d+$/.test(parsed.pathname)) {
-    throw new Error(`unexpected post path: ${url}`);
+const unique = new Set(parsed.posts);
+if (unique.size !== parsed.posts.length) {
+  throw new Error("duplicate post links");
+}
+
+for (const link of parsed.posts) {
+  const url = new URL(link);
+  if (url.hostname !== "x.com") throw new Error(`not an X link: ${link}`);
+  if (!/^\/SchroederRosaw\/status\/\d+$/.test(url.pathname)) {
+    throw new Error(`unexpected X path: ${link}`);
   }
-  if (seen.has(url)) throw new Error(`duplicate post: ${url}`);
-  seen.add(url);
 }
 
-const remaining = 4 - ledger.posts.length;
-console.log(`boost ledger ok: ${ledger.posts.length} post(s), ${remaining} slot(s) left`);
-for (const [index, url] of ledger.posts.entries()) {
-  console.log(`${index + 1}. ${url}`);
-}
+const slotsLeft = 4 - parsed.posts.length;
+console.log(`checked ${parsed.posts.length} boost post(s), ${slotsLeft} slot(s) left`);
+parsed.posts.forEach((link, i) => console.log(`${i + 1}. ${link}`));
